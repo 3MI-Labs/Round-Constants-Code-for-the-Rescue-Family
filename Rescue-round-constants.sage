@@ -1,0 +1,43 @@
+import math
+from hashlib import shake_256
+
+class ExampleClass:
+    def __init__(self, p, Fp, m, capacity, N):
+        self.p = p
+        self.Fp = Fp
+        self.m = m
+        self.capacity = capacity
+        self.N = N*2
+    
+    def _get_round_constants(self):
+        bytes_per_int = math.ceil(len(bin(self.p)[2:]) / 8) + 1
+        num_bytes = bytes_per_int * 3 * self.m * self.N
+        seed_string = f"RESCUE({self.p},{self.m},{self.capacity})"
+        byte_string = shake_256(bytes(seed_string, "ascii")).digest(num_bytes)
+        round_constants = []
+        for i in range(self.m * self.N):
+            chunk = byte_string[bytes_per_int * i : bytes_per_int * (i + 1)]
+            integer = sum((256**j) * chunk[j] for j in range(len(chunk)))
+            round_constants.append(self.Fp(integer))
+        return round_constants
+
+if __name__ == "__main__":
+    p = 2^31-2^24+1; #2^31-1; #2^64 - 2^32 + 1
+    Fp = lambda x: x % p  # or GF(p)
+    m = 16
+    capacity = 8
+    N = 8  
+    
+    example_instance = ExampleClass(p, Fp, m, capacity, N)
+    round_constants = example_instance._get_round_constants()
+
+    # Standard hex
+    hex_constants = [hex(int(c)) for c in round_constants]
+
+    # Zero-padded hex (16 hex digits for 64-bit p)
+    hex_width = ceil(p.nbits() / 4)
+    padded_hex_constants = [f"0x{int(c):0{hex_width}x}" for c in round_constants]
+
+    print("Decimal:", round_constants)
+    print("Hex:", hex_constants)
+    print("Padded Hex:", padded_hex_constants)
